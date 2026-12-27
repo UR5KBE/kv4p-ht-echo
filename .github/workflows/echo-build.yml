@@ -28,7 +28,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install PlatformIO
-        run: python -m pip install platformio==6.1.18
+        run: python -m pip install platformio==6.1.18 esptool
 
       - name: Build echo firmware
         working-directory: microcontroller-src

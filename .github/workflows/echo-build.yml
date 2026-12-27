@@ -47,14 +47,14 @@ jobs:
             0x1000 .pio/build/esp32dev-echo/bootloader.bin \
             0x8000 .pio/build/esp32dev-echo/partitions.bin \
             0x10000 .pio/build/esp32dev-echo/firmware.bin
-          mkdir -p ../website-src/firmware
-          sha256sum .pio/build/esp32dev-echo/firmware-echo.bin > ../website-src/firmware/SHA256SUMS
 
       - name: Copy flash artifacts
         run: |
+          mkdir -p website-src/firmware
           install -m 0644 \
             microcontroller-src/.pio/build/esp32dev-echo/firmware-echo.bin \
-            website-src/firmware/kv4p-ht-echo-v1.bin
+            website-src/firmware/kv4p-ht-echo-v3.bin
+          (cd website-src/firmware && sha256sum kv4p-ht-echo-v3.bin > SHA256SUMS)
           cp -a website-src/. dist/
 
       - name: Upload firmware artifact
@@ -62,7 +62,7 @@ jobs:
         with:
           name: kv4p-ht-echo-firmware
           path: |
-            website-src/firmware/kv4p-ht-echo-v1.bin
+            website-src/firmware/kv4p-ht-echo-v3.bin
             website-src/firmware/SHA256SUMS
           if-no-files-found: error
 

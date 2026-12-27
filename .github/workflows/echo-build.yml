@@ -37,12 +37,11 @@ jobs:
       - name: Create merged ESP32 image
         working-directory: microcontroller-src
         run: |
-          python -m esptool --chip esp32 merge_bin \
-            --flash_mode dio --flash_freq 40m --flash_size 4MB \
+          python -m esptool --chip esp32 merge-bin \
+            --flash-mode dio --flash-freq 40m --flash-size 4MB \
             --output .pio/build/esp32dev-echo/firmware-echo.bin \
             0x1000 .pio/build/esp32dev-echo/bootloader.bin \
             0x8000 .pio/build/esp32dev-echo/partitions.bin \
-            0xe000 .pio/build/esp32dev-echo/boot_app0.bin \
             0x10000 .pio/build/esp32dev-echo/firmware.bin
           sha256sum .pio/build/esp32dev-echo/firmware-echo.bin > ../website-src/firmware/SHA256SUMS
 

@@ -1,0 +1,16 @@
+{
+  "name": "KV4P-HT Simplex Echo Repeater",
+  "version": "echo-145500-v1",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32",
+      "parts": [
+        {
+          "path": "../firmware/kv4p-ht-echo-v1.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ]
+}

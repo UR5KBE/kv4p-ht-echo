@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KV4P-HT Simplex Echo Repeater Flasher</title>
+  <script type="module" src="./esp-web-tools/dist/esp-web-tools.min.js"></script>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+    body { max-width: 760px; margin: 0 auto; padding: 2rem 1rem; background: #101418; color: #f4f7f8; }
+    .card { border: 1px solid #33404a; border-radius: 14px; padding: 1.5rem; background: #181f24; }
+    .warning { border-left: 4px solid #e3a008; padding: .75rem 1rem; background: #252116; }
+    esp-web-install-button button { margin-top: 1rem; padding: .85rem 1.2rem; border: 0; border-radius: 8px; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>KV4P-HT Simplex Echo Repeater</h1>
+  <div class="card">
+    <p><strong>Плата:</strong> KV4P HT v1.7b</p>
+    <p><strong>Частота:</strong> 145.500 MHz simplex</p>
+    <p><strong>Запис:</strong> до 60 секунд; хвіст: 500 мс</p>
+    <p class="warning"><strong>Увага:</strong> прошивка повністю стирає штатну прошивку. Використовуйте лише на дозволеній частоті та згодом із місцевим радіолюбительським режимом.</p>
+    <esp-web-install-button manifest="./esp-web-tools/manifest-echo.json">
+      <button slot="activate">Підключити та прошити ESP32</button>
+    </esp-web-install-button>
+  </div>
+  <p><small>Потрібен Chrome або Edge та USB-з'єднання через HTTPS.</small></p>
+  <p><a href="./firmware/kv4p-ht-echo-v1.bin" download>Завантажити merged BIN вручну</a></p>
+</body>
+</html>

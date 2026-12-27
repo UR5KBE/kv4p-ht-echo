@@ -1,0 +1,75 @@
+name: Build and publish KV4P echo firmware
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: echo-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PlatformIO
+        run: python -m pip install platformio==6.1.18
+
+      - name: Build echo firmware
+        working-directory: microcontroller-src
+        run: pio run -e esp32dev-echo
+
+      - name: Create merged ESP32 image
+        working-directory: microcontroller-src
+        run: |
+          python -m esptool --chip esp32 merge_bin \
+            --flash_mode dio --flash_freq 40m --flash_size 4MB \
+            --output .pio/build/esp32dev-echo/firmware-echo.bin \
+            0x1000 .pio/build/esp32dev-echo/bootloader.bin \
+            0x8000 .pio/build/esp32dev-echo/partitions.bin \
+            0xe000 .pio/build/esp32dev-echo/boot_app0.bin \
+            0x10000 .pio/build/esp32dev-echo/firmware.bin
+          sha256sum .pio/build/esp32dev-echo/firmware-echo.bin > ../website-src/firmware/SHA256SUMS
+
+      - name: Copy flash artifacts
+        run: |
+          install -m 0644 \
+            microcontroller-src/.pio/build/esp32dev-echo/firmware-echo.bin \
+            website-src/firmware/kv4p-ht-echo-v1.bin
+          cp -a website-src/. dist/
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kv4p-ht-echo-firmware
+          path: |
+            website-src/firmware/kv4p-ht-echo-v1.bin
+            website-src/firmware/SHA256SUMS
+          if-no-files-found: error
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

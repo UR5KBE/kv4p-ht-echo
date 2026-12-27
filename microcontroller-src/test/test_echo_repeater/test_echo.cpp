@@ -17,6 +17,7 @@ static bool ready = true;
 static bool writeFails = false;
 static int framesPlayed = 0;
 static int beeps = 0;
+static size_t bytesWritten = 0;
 static constexpr char RADIO_MODULE_FOUND = 'f';
 static char radioModuleStatus = RADIO_MODULE_FOUND;
 bool radioConfigReady() { return ready; }
@@ -34,6 +35,7 @@ int esp_partition_erase_range(const esp_partition_t *, size_t, size_t) {
 int esp_partition_write(const esp_partition_t *, size_t offset, const void *data, size_t len) {
   if (writeFails) return -1;
   std::memcpy(storage.data() + offset, data, len);
+  bytesWritten += len;
   return ESP_OK;
 }
 int esp_partition_read(const esp_partition_t *, size_t offset, void *data, size_t len) {
@@ -84,4 +86,14 @@ int main() {
   writeFails = true;
   echo.capture(frames, sizeof(frames));
   assert(echo.state() == SimplexEchoRepeater::WAIT_FOR_CLEAR);
+
+  writeFails = false;
+  squelched = true;
+  echo.loop();
+  squelched = false;
+  echo.loop();
+  bytesWritten = 0;
+  for (int i = 0; i < 2500; ++i) echo.capture(frames, sizeof(frames));
+  assert(bytesWritten == (60U * AUDIO_WIRE_SAMPLE_RATE /
+                          AUDIO_FRAME_SAMPLES_WIRE) * AUDIO_FRAME_BYTES);
 }

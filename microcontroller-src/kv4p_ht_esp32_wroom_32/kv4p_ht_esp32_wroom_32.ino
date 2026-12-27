@@ -17,13 +17,15 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 #include <Arduino.h>
+#ifndef KV4P_ECHO_ENABLED
 #include <BluetoothSerial.h>
+#include "BluedroidBleKissGattStream.h"
+#endif
 #include <esp_system.h>
 #include <esp_task_wdt.h>
 #include "globals.h"
 #include "radioModule.h"
 #include "debug.h"
-#include "BluedroidBleKissGattStream.h"
 #include "led.h"
 #include "protocol.h"
 #include "state.h"
@@ -59,9 +61,10 @@ const uint32_t DEVICE_STATE_REPORT_INTERVAL_MS = 500;
 const uint16_t USB_BUFFER_SIZE = 1024*2;
 const uint16_t BLE_KISS_WINDOW_SIZE = 4096;
 
-using Kv4pBleKissStream = BluedroidBleKissGattStream<4096, 512, 32>;
-
 char deviceName[KV4P_DEVICE_NAME_MAX_LEN + 1] = "kv4p";
+
+#ifndef KV4P_ECHO_ENABLED
+using Kv4pBleKissStream = BluedroidBleKissGattStream<4096, 512, 32>;
 
 Kv4pBleKissStream::Config bleKissConfig() {
   Kv4pBleKissStream::Config cfg;
@@ -75,12 +78,14 @@ Kv4pBleKissStream::Config bleKissConfig() {
   cfg.txPower = ESP_PWR_LVL_P7;
   return cfg;
 }
+#endif
 
 void handleRadioResult(const RadioModule::Result &result);
 RadioModule radio(Serial2, handleRadioResult);
 bool radioGroupRequestAllowed = false;
 bool radioRestoringAfterAx25 = false;
 HostDesiredState pendingRadioState = {};
+#ifndef KV4P_ECHO_ENABLED
 BluetoothSerial SerialBT;
 Kv4pBleKissStream bleKissStream(bleKissConfig());
 bool bluetoothStarted = false;
@@ -97,6 +102,7 @@ KissParser bluetoothParser(protocolBtSession, &handleCommands, &handleAx25Data,
   &handleKissParameter);
 KissParser bleKissParser(protocolBleSession, &handleCommands, &handleAx25Data,
   &handleKissParameter);
+#endif
 Ax25TxScheduler ax25TxScheduler;
 // SoftSQ needs its 250 ms close/open interval after a retune before its raw
 // HF-noise carrier decision is reliable. Keep a small loop-timing margin.
@@ -644,10 +650,12 @@ void ax25TxLoop() {
   // BLE state frames are queued until bleKissLoop() runs. AFSK modulation is
   // synchronous, so flush TX state now rather than delivering it together
   // with the RX state after the packet finishes.
+#ifndef KV4P_ECHO_ENABLED
   if (protocolHasBleSession()
       && (protocolBleSession.flags & HOST_STATE_ENABLE_STATUS_REPORTS)) {
     bleKissStream.flush();
   }
+#endif
   pulseAprsTxLED();
   bool firstFrame = true;
   bool sentOverride = job->hasTxOverride;
@@ -710,6 +718,7 @@ void deviceStateLoop() {
   END_EVERY_N_MILLISECONDS();
 }
 
+#ifndef KV4P_ECHO_ENABLED
 void usbHostLoop() {
 #if KV4P_ALLOW_BLE_WITH_USB
   // Developer build: never latch USB ownership, so BLE keeps advertising and
@@ -773,6 +782,7 @@ void bleKissLoop() {
       reconcileDesiredState();
     }
   }
+  #endif
 
   if (bleKissProtocolConnected) {
     bleKissParser.loop();
@@ -800,8 +810,8 @@ void loop() {
   ledLoop();
   buttonsLoop();
   protocolLoop();
-  usbHostLoop();
 #ifndef KV4P_ECHO_ENABLED
+  usbHostLoop();
   bluetoothLoop();
   bleKissLoop();
 #endif

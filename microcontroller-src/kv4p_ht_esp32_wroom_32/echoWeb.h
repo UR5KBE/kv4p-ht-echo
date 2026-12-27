@@ -3,8 +3,7 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <Preferences.h>
-#include <stdlib.h>
-#include <math.h>
+#include "echoFrequency.h"
 
 WebServer echoWebServer(80);
 uint32_t echoRestartAt = 0;
@@ -68,16 +67,13 @@ void echoWebFrequency() {
     return;
   }
   const String input = echoWebServer.arg("frequency");
-  const char *start = input.c_str();
-  char *end = nullptr;
-  float frequency = strtof(start, &end);
-  if (start == end || *end != '\0' ||
+  float frequency;
+  if (!parseEchoFrequency(input.c_str(), frequency) ||
       !RadioModule::validFrequency(hw.rfModuleType, frequency)) {
     echoWebServer.send(400, "text/plain; charset=utf-8",
                        "Неприпустима частота для встановленого радіомодуля.");
     return;
   }
-  frequency = roundf(frequency * 10000.0f) / 10000.0f;
   Preferences settings;
   if (!settings.begin("echo", false)) {
     _LOGE("Cannot open echo settings for writing");

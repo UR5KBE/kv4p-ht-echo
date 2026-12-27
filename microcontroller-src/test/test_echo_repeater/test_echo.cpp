@@ -4,6 +4,7 @@
 #include <vector>
 #include "globals.h"
 #include "esp_partition.h"
+#include "echoFrequency.h"
 
 using std::min;
 static uint32_t clockUs = 10000;
@@ -46,6 +47,14 @@ int esp_partition_read(const esp_partition_t *, size_t offset, void *data, size_
 #include "echoRepeater.h"
 
 int main() {
+  float frequency = 0;
+  assert(parseEchoFrequency("145.5000", frequency));
+  assert(frequency == 145.5f);
+  assert(!parseEchoFrequency("", frequency));
+  assert(!parseEchoFrequency("145.5junk", frequency));
+  assert(!parseEchoFrequency("nan", frequency));
+  assert(!parseEchoFrequency("inf", frequency));
+
   SimplexEchoRepeater echo;
   assert(echo.begin());
   mode = MODE_RX;

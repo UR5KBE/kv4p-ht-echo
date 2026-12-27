@@ -40,6 +40,7 @@ SimplexEchoRepeater echoRepeater;
 void echoRepeaterCapture(const uint8_t *data, size_t len) {
   echoRepeater.capture(data, len);
 }
+#include "echoWeb.h"
 #endif
 
 const uint16_t FIRMWARE_VER = 19;
@@ -322,8 +323,8 @@ void setup() {
   desiredState.flags |= HOST_STATE_RADIO_CONFIG_VALID
                      | HOST_STATE_TX_ALLOWED
                      | HOST_STATE_RX_AUDIO_OPEN;
-  desiredState.freq_tx = KV4P_ECHO_FREQUENCY_MHZ;
-  desiredState.freq_rx = KV4P_ECHO_FREQUENCY_MHZ;
+  desiredState.freq_tx = loadEchoFrequency();
+  desiredState.freq_rx = desiredState.freq_tx;
   desiredState.squelch = 2;
 #endif
   softSquelchEffect.setDeadbandLevel(desiredState.squelch);
@@ -341,6 +342,7 @@ void setup() {
   Serial.println("More info: https://github.com/VanceVagell/kv4p-ht/blob/main/microcontroller-src/kv4p_ht_esp32_wroom_32/readme.md");
   Serial.println("==============================");
   formatDeviceName(deviceName, sizeof(deviceName), hw.rfModuleType);
+#ifndef KV4P_ECHO_ENABLED
   bluetoothStarted = SerialBT.begin(deviceName);
   if (bluetoothStarted) {
     protocolBtSession.stream = &SerialBT;
@@ -356,6 +358,7 @@ void setup() {
     Serial.print("BLE KISS advertising as ");
     Serial.println(deviceName);
   }
+#endif
   // Configure watch dog timer (WDT), which will reset the system if it gets stuck somehow.
   esp_task_wdt_init(10, true);  // Reboot if locked up for a bit
   esp_task_wdt_add(NULL);       // Add the current task to WDT watch
@@ -379,6 +382,9 @@ void setup() {
   }
   initRadio((desiredState.flags & HOST_STATE_HIGH_POWER) != 0);
   reconcileDesiredState(false);
+#ifdef KV4P_ECHO_ENABLED
+  echoWebSetup();
+#endif
   sendHello(protocolUsbSession, FIRMWARE_VER, radioModuleStatus, hw.rfModuleType,
             moduleMinRadioFreq(), moduleMaxRadioFreq(), getFirmwareFeatures(),
             currentDeviceState(protocolUsbSession.flags), deviceName);
@@ -488,6 +494,9 @@ void radioLoop() {
 }
 
 void handleCommands(ProtocolSession &session, RcvCommand command, uint8_t *params, size_t param_len) {
+#ifdef KV4P_ECHO_ENABLED
+  return;
+#endif
   switch (command) {
     case COMMAND_HOST_TX_AUDIO:
       if (mode == MODE_TX && !freeDv2400bEnabled()) {
@@ -552,6 +561,9 @@ void handleCommands(ProtocolSession &session, RcvCommand command, uint8_t *param
 }
 
 void handleAx25Data(uint8_t *ax25, size_t ax25_len) {
+#ifdef KV4P_ECHO_ENABLED
+  return;
+#endif
   if (ax25_len > 0 && ax25_len <= AX25_MAX_KISS_DATA_LEN && txAllowedByHost()) {
     if (!ax25TxScheduler.enqueue(ax25, ax25_len)) {
       _LOGW("AX.25 TX queue full; dropped KISS DATA frame");
@@ -781,15 +793,18 @@ void loop() {
   radioLoop();
   squelchLoop();
 #ifdef KV4P_ECHO_ENABLED
-  echoRepeater.loop();
+  echoWebLoop();
+  if (!echoRestartAt) echoRepeater.loop();
 #endif
   debugLoop();
   ledLoop();
   buttonsLoop();
   protocolLoop();
   usbHostLoop();
+#ifndef KV4P_ECHO_ENABLED
   bluetoothLoop();
   bleKissLoop();
+#endif
   rxAudioLoop();
   ax25TxLoop();
   txAudioLoop();

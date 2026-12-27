@@ -159,6 +159,33 @@ void processTxAudio(uint8_t *src, size_t len) {
   esp_task_wdt_reset();
 }
 
+#ifdef KV4P_ECHO_ENABLED
+void playEchoRogerBeep() {
+  if (!txStreamConfigured || mode != MODE_TX) return;
+  constexpr size_t blockSamples = 240;
+  constexpr size_t toneSamples = AUDIO_SAMPLE_RATE * 120 / 1000;
+  constexpr size_t silenceSamples = AUDIO_SAMPLE_RATE * 80 / 1000;
+  int16_t samples[blockSamples];
+  for (size_t offset = 0; offset < toneSamples + silenceSamples; offset += blockSamples) {
+    for (size_t i = 0; i < blockSamples; ++i) {
+      size_t sample = offset + i;
+      float envelope = 1.0f;
+      if (sample < 240) envelope = sample / 240.0f;
+      if (sample < toneSamples && sample >= toneSamples - 240)
+        envelope = (toneSamples - sample) / 240.0f;
+      samples[i] = sample < toneSamples
+        ? (int16_t)(6000.0f * envelope * sinf(2.0f * PI * 1000.0f * sample / AUDIO_SAMPLE_RATE))
+        : 0;
+    }
+    if (out.write((const uint8_t *)samples, sizeof(samples)) != sizeof(samples)) {
+      _LOGE("Roger beep output failed");
+      break;
+    }
+    esp_task_wdt_reset();
+  }
+}
+#endif
+
 void processTxAx25(const uint8_t *src, size_t len, float txDelayMs, float txTailMs) {
   if (!src || len == 0) {
     return;

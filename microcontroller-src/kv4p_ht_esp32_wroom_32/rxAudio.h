@@ -44,9 +44,10 @@ public:
         len = PROTO_MTU;
       }
       if (mode == MODE_RX) {
-        sendAudio((uint8_t*)data, len);
 #ifdef KV4P_ECHO_ENABLED
         echoRepeaterCapture(data, len);
+#else
+        sendAudio((uint8_t*)data, len);
 #endif
       }
       return len;

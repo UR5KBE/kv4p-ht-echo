@@ -17,15 +17,18 @@
   <h1>KV4P-HT Simplex Echo Repeater</h1>
   <div class="card">
     <p><strong>Плата:</strong> KV4P HT v1.7b</p>
-    <p><strong>Частота:</strong> 145.500 MHz simplex</p>
-    <p><strong>Запис:</strong> до 60 секунд; хвіст: 500 мс</p>
+    <p><strong>Частота:</strong> simplex, налаштовується через Wi-Fi</p>
+    <p><strong>Запис:</strong> до 60 секунд; хвіст: 500 мс, roger beep</p>
+    <p>Після прошивки підключіться до відкритої Wi-Fi мережі <strong>KV4P-Echo</strong>
+      та відкрийте <strong>http://192.168.4.1/</strong>. Будь-хто поруч може
+      змінити частоту через цю мережу.</p>
     <p class="warning"><strong>Увага:</strong> прошивка повністю стирає штатну прошивку. Використовуйте лише на дозволеній частоті та згодом із місцевим радіолюбительським режимом.</p>
     <esp-web-install-button manifest="./esp-web-tools/manifest-echo.json">
       <button slot="activate">Підключити та прошити ESP32</button>
     </esp-web-install-button>
   </div>
   <p><small>Потрібен Chrome або Edge та USB-з'єднання через HTTPS.</small></p>
-  <p><small>Після прошивки текстовий Serial Monitor може показати <code>FramingError</code>: це не діагностика ESP32, оскільки прошивка використовує бінарний протокол. Від'єднайте флешер і перевірте роботу радіомодуля на 145.500 MHz.</small></p>
+  <p><small>Прошивка використовує бінарний протокол; помилка <code>FramingError</code> вказує на проблему зв'язку з терміналом, але сама по собі не встановлює причину.</small></p>
   <p><a href="./firmware/kv4p-ht-echo-v1.bin" download>Завантажити merged BIN вручну</a></p>
 </body>
 </html>

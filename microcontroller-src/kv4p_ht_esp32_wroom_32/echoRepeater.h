@@ -10,6 +10,7 @@ GPL-3.0
 #include "globals.h"
 
 void processTxAudio(uint8_t *src, size_t len);
+void playEchoRogerBeep();
 
 #ifndef KV4P_ECHO_RECORD_SECONDS
 #define KV4P_ECHO_RECORD_SECONDS 60
@@ -24,15 +25,17 @@ public:
   enum State : uint8_t {
     IDLE,
     RECORDING,
-    WAIT_TO_PLAY,
-    PLAYING
+    PLAYING,
+    WAIT_FOR_CLEAR
   };
 
-  void begin() {
+  bool begin() {
     partition_ = esp_partition_find_first(
       ESP_PARTITION_TYPE_DATA,
       (esp_partition_subtype_t)0x40,
       "echo");
+    if (!partition_) _LOGE("Echo partition not found");
+    return partition_ != nullptr;
   }
 
   State state() const {
@@ -45,22 +48,62 @@ public:
       return;
     }
 
-    size_t remaining = partition_->size - recordOffset_;
+    const size_t maxBytes =
+      ((size_t)KV4P_ECHO_RECORD_SECONDS * AUDIO_WIRE_SAMPLE_RATE /
+       AUDIO_FRAME_SAMPLES_WIRE) * AUDIO_FRAME_BYTES;
+    size_t limit = min((size_t)partition_->size, maxBytes);
+    size_t remaining = limit - recordOffset_;
     if (remaining == 0) return;
     size_t writeLen = min(len, remaining);
-    if (esp_partition_write(partition_, recordOffset_, data, writeLen) == ESP_OK) {
-      recordOffset_ += writeLen;
+    if (esp_partition_write(partition_, recordOffset_, data, writeLen) != ESP_OK) {
+      _LOGE("Echo recording failed");
+      state_ = WAIT_FOR_CLEAR;
+      return;
     }
+    recordOffset_ += writeLen;
   }
 
   void loop() {
     if (partition_ == nullptr) return;
 
     uint32_t now = millis();
-    bool carrierOpen = mode != MODE_STOPPED && !squelched;
+    if (state_ == PLAYING) {
+      if (mode != MODE_TX) {
+        _LOGE("Echo playback interrupted");
+        state_ = WAIT_FOR_CLEAR;
+        return;
+      }
+      if ((int32_t)(micros() - playbackNextAt_) < 0) return;
+
+      size_t remaining = recordOffset_ - playbackOffset_;
+      if (remaining < AUDIO_FRAME_BYTES) {
+        playEchoRogerBeep();
+        finishPlayback();
+        return;
+      }
+
+      uint8_t frame[AUDIO_FRAME_BYTES];
+      if (esp_partition_read(partition_, playbackOffset_, frame, sizeof(frame)) != ESP_OK) {
+        _LOGE("Echo playback read failed");
+        finishPlayback();
+        return;
+      }
+      processTxAudio(frame, sizeof(frame));
+      playbackOffset_ += sizeof(frame);
+      playbackNextAt_ += (uint32_t)(AUDIO_FRAME_SAMPLES_WIRE * 1000000ULL /
+                                    AUDIO_WIRE_SAMPLE_RATE);
+      return;
+    }
+
+    bool carrierOpen = mode == MODE_RX && !squelched;
+    if (state_ == WAIT_FOR_CLEAR) {
+      if (!carrierOpen && mode == MODE_RX) state_ = IDLE;
+      return;
+    }
 
     if (carrierOpen) {
-      if (state_ == IDLE || state_ == WAIT_TO_PLAY) {
+      if (state_ == IDLE && radioModuleStatus == RADIO_MODULE_FOUND &&
+          radioConfigReady()) {
         beginRecording();
       }
       if (state_ == RECORDING) {
@@ -73,43 +116,17 @@ public:
       if (carrierClosedAt_ == 0) {
         carrierClosedAt_ = now;
       } else if ((uint32_t)(now - carrierClosedAt_) >= (uint32_t)KV4P_ECHO_TAIL_MS) {
-        state_ = WAIT_TO_PLAY;
-        playbackOffset_ = 0;
-        playbackNextAt_ = now;
-        setMode(MODE_TX);
+        if (recordOffset_ < AUDIO_FRAME_BYTES ||
+            radioModuleStatus != RADIO_MODULE_FOUND || !radioConfigReady()) {
+          state_ = WAIT_FOR_CLEAR;
+        } else {
+          playbackOffset_ = 0;
+          setMode(MODE_TX);
+          state_ = PLAYING;
+          playbackNextAt_ = micros();
+        }
       }
       return;
-    }
-
-    if (state_ == WAIT_TO_PLAY) {
-      if (mode != MODE_TX) {
-        setMode(MODE_TX);
-      }
-      if ((int32_t)(now - playbackNextAt_) < 0) return;
-      state_ = PLAYING;
-    }
-
-    if (state_ == PLAYING) {
-      if (mode != MODE_TX) setMode(MODE_TX);
-      if ((int32_t)(now - playbackNextAt_) < 0) return;
-
-      size_t remaining = recordOffset_ - playbackOffset_;
-      if (remaining == 0) {
-        finishPlayback();
-        return;
-      }
-
-      uint8_t frame[AUDIO_FRAME_BYTES];
-      size_t readLen = min((size_t)AUDIO_FRAME_BYTES, remaining);
-      if (esp_partition_read(partition_, playbackOffset_, frame, readLen) == ESP_OK &&
-          readLen == AUDIO_FRAME_BYTES) {
-        processTxAudio(frame, AUDIO_FRAME_BYTES);
-        playbackOffset_ += AUDIO_FRAME_BYTES;
-        playbackNextAt_ = now + (uint32_t)(AUDIO_FRAME_SAMPLES_WIRE * 1000 /
-                                           AUDIO_WIRE_SAMPLE_RATE);
-      } else {
-        finishPlayback();
-      }
     }
   }
 
@@ -128,11 +145,14 @@ private:
       carrierClosedAt_ = 0;
       playbackOffset_ = 0;
       state_ = RECORDING;
+    } else {
+      _LOGE("Echo buffer erase failed");
+      state_ = WAIT_FOR_CLEAR;
     }
   }
 
   void finishPlayback() {
-    state_ = IDLE;
+    state_ = WAIT_FOR_CLEAR;
     playbackOffset_ = 0;
     carrierClosedAt_ = 0;
     setMode(MODE_RX);

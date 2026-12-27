@@ -306,14 +306,6 @@ void setMode(Mode newMode) {
 
 void setup() {
   boardSetup();
-#ifdef KV4P_ECHO_ENABLED
-  desiredState.flags |= HOST_STATE_RADIO_CONFIG_VALID
-                     | HOST_STATE_TX_ALLOWED
-                     | HOST_STATE_RX_AUDIO_OPEN;
-  desiredState.freq_tx = KV4P_ECHO_FREQUENCY_MHZ;
-  desiredState.freq_rx = KV4P_ECHO_FREQUENCY_MHZ;
-  desiredState.squelch = 2;
-#endif
   // Configure radio control pins before powering up the module.
   pinMode(hw.pins.pinPtt, OUTPUT);
   digitalWrite(hw.pins.pinPtt, HIGH);
@@ -326,6 +318,14 @@ void setup() {
   digitalWrite(hw.pins.pinPd, HIGH);
   const uint32_t radioPdRaisedAt = millis();
   nvsRadioParamsSetup();
+#ifdef KV4P_ECHO_ENABLED
+  desiredState.flags |= HOST_STATE_RADIO_CONFIG_VALID
+                     | HOST_STATE_TX_ALLOWED
+                     | HOST_STATE_RX_AUDIO_OPEN;
+  desiredState.freq_tx = KV4P_ECHO_FREQUENCY_MHZ;
+  desiredState.freq_rx = KV4P_ECHO_FREQUENCY_MHZ;
+  desiredState.squelch = 2;
+#endif
   softSquelchEffect.setDeadbandLevel(desiredState.squelch);
   appliedState.memoryId = desiredState.memoryId;
   // Communication with Android via USB cable

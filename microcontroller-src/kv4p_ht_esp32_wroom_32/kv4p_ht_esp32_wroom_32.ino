@@ -782,12 +782,11 @@ void bleKissLoop() {
       reconcileDesiredState();
     }
   }
-  #endif
-
   if (bleKissProtocolConnected) {
     bleKissParser.loop();
   }
 }
+#endif
 
 void squelchLoop() {
   freeDvSquelchLoop();
